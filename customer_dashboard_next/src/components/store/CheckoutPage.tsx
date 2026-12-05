@@ -220,9 +220,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     stage: 'verifying',
   });
 
-  // Selected Payment Method ('razorpay' | 'cod') & Flipkart-style online channel focus
+  // Selected Payment Method ('razorpay' | 'cod')
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
-  const [razorpayChannel, setRazorpayChannel] = useState<'upi' | 'card' | 'netbanking'>('upi');
 
   // Dynamic pricing overrides from backend preview
   const [previewPricing, setPreviewPricing] = useState<CheckoutPreview | null>(null);
@@ -711,27 +710,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         .replace(/\D/g, '')
         .slice(-10);
 
-      // Prioritize the selected Flipkart-style channel at the top of Razorpay Standard Checkout.
-      // Note: omit `flows` so Razorpay renders UPI QR on desktop and UPI Intent/Collect on mobile cleanly.
-      const channelBlockMap = {
-        upi: {
-          key: 'upi_preferred',
-          name: 'Pay via UPI (GPay, PhonePe, Paytm)',
-          instruments: [{ method: 'upi' }],
-        },
-        card: {
-          key: 'card_preferred',
-          name: 'Credit / Debit / ATM Card',
-          instruments: [{ method: 'card' }],
-        },
-        netbanking: {
-          key: 'banking_preferred',
-          name: 'Net Banking & Wallets',
-          instruments: [{ method: 'netbanking' }, { method: 'wallet' }],
-        },
-      } as const;
-      const chosenBlock = channelBlockMap[razorpayChannel];
-
+      // Prioritize native UPI first inside Razorpay's own Checkout UI without custom `blocks`
+      // or hardcoded `flows`/`apps`, so Razorpay renders QR on desktop and UPI Intent on mobile.
       const options = {
         key: razorpayKeyId,
         amount: rzOrder.amount,
@@ -741,13 +721,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         order_id: rzOrder.razorpay_order_id,
         config: {
           display: {
-            blocks: {
-              [chosenBlock.key]: {
-                name: chosenBlock.name,
-                instruments: [...chosenBlock.instruments],
-              },
-            },
-            sequence: [`block.${chosenBlock.key}`],
+            sequence: ['upi', 'card', 'netbanking'],
             preferences: {
               show_default_blocks: true,
             },
@@ -1270,133 +1244,45 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <p className="text-xs text-slate-500 mt-0.5">Select how you would like to complete your order</p>
                   </div>
 
-                  {/* Payment Options (Flipkart-style breakdown via Razorpay + COD) */}
+                  {/* Payment Options (Minimal & Classy) */}
                   <div className="space-y-2.5">
-                    {/* Option 1: UPI (GPay, PhonePe, Paytm, BHIM) */}
+                    {/* Option 1: Pay Online */}
                     <div
-                      onClick={() => {
-                        setPaymentMethod('razorpay');
-                        setRazorpayChannel('upi');
-                      }}
-                      className={`p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${paymentMethod === 'razorpay' && razorpayChannel === 'upi'
+                      onClick={() => setPaymentMethod('razorpay')}
+                      className={`p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${paymentMethod === 'razorpay'
                           ? 'border-[#005F63] bg-[#005F63]/[0.03] ring-1 ring-[#005F63]'
                           : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                     >
                       <div className="flex items-center gap-3">
+                        {/* Radio */}
                         <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${paymentMethod === 'razorpay' && razorpayChannel === 'upi'
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${paymentMethod === 'razorpay'
                               ? 'border-[#005F63] bg-[#005F63]'
                               : 'border-slate-300 bg-white'
                             }`}
                         >
-                          {paymentMethod === 'razorpay' && razorpayChannel === 'upi' && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
+                          {paymentMethod === 'razorpay' && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>
 
+                        {/* Text */}
                         <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs sm:text-sm font-semibold text-slate-900">
-                              UPI (GPay, PhonePe, Paytm)
-                            </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-slate-900">Pay Online</span>
                             <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
                               Recommended
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            Pay by any UPI app on mobile or scan UPI QR on desktop
+                            Secure payment via Razorpay (UPI, Cards, Net Banking)
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Smartphone
-                          className={`w-4 h-4 transition-colors ${paymentMethod === 'razorpay' && razorpayChannel === 'upi' ? 'text-[#005F63]' : 'text-slate-400'}`}
-                        />
-                        <QrCode
-                          className={`w-4 h-4 hidden sm:block transition-colors ${paymentMethod === 'razorpay' && razorpayChannel === 'upi' ? 'text-[#005F63]' : 'text-slate-400'}`}
-                        />
-                      </div>
+                      <CreditCard className={`w-4 h-4 shrink-0 transition-colors ${paymentMethod === 'razorpay' ? 'text-[#005F63]' : 'text-slate-400'}`} />
                     </div>
 
-                    {/* Option 2: Credit / Debit / ATM Card */}
-                    <div
-                      onClick={() => {
-                        setPaymentMethod('razorpay');
-                        setRazorpayChannel('card');
-                      }}
-                      className={`p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${paymentMethod === 'razorpay' && razorpayChannel === 'card'
-                          ? 'border-[#005F63] bg-[#005F63]/[0.03] ring-1 ring-[#005F63]'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${paymentMethod === 'razorpay' && razorpayChannel === 'card'
-                              ? 'border-[#005F63] bg-[#005F63]'
-                              : 'border-slate-300 bg-white'
-                            }`}
-                        >
-                          {paymentMethod === 'razorpay' && razorpayChannel === 'card' && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
-                        </div>
-
-                        <div>
-                          <span className="text-xs sm:text-sm font-semibold text-slate-900">
-                            Credit / Debit / ATM Card
-                          </span>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            Visa, Mastercard, RuPay &amp; EMI options via Razorpay
-                          </p>
-                        </div>
-                      </div>
-
-                      <CreditCard
-                        className={`w-4 h-4 shrink-0 transition-colors ${paymentMethod === 'razorpay' && razorpayChannel === 'card' ? 'text-[#005F63]' : 'text-slate-400'}`}
-                      />
-                    </div>
-
-                    {/* Option 3: Net Banking & Wallets */}
-                    <div
-                      onClick={() => {
-                        setPaymentMethod('razorpay');
-                        setRazorpayChannel('netbanking');
-                      }}
-                      className={`p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${paymentMethod === 'razorpay' && razorpayChannel === 'netbanking'
-                          ? 'border-[#005F63] bg-[#005F63]/[0.03] ring-1 ring-[#005F63]'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${paymentMethod === 'razorpay' && razorpayChannel === 'netbanking'
-                              ? 'border-[#005F63] bg-[#005F63]'
-                              : 'border-slate-300 bg-white'
-                            }`}
-                        >
-                          {paymentMethod === 'razorpay' && razorpayChannel === 'netbanking' && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
-                        </div>
-
-                        <div>
-                          <span className="text-xs sm:text-sm font-semibold text-slate-900">
-                            Net Banking &amp; Wallets
-                          </span>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            All major Indian banks &amp; supported digital wallets
-                          </p>
-                        </div>
-                      </div>
-
-                      <Building2
-                        className={`w-4 h-4 shrink-0 transition-colors ${paymentMethod === 'razorpay' && razorpayChannel === 'netbanking' ? 'text-[#005F63]' : 'text-slate-400'}`}
-                      />
-                    </div>
-
-                    {/* Option 4: Cash on Delivery */}
+                    {/* Option 2: Cash on Delivery */}
                     <div
                       onClick={() => setPaymentMethod('cod')}
                       className={`p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${paymentMethod === 'cod'
@@ -1513,11 +1399,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <p className="text-xs font-semibold text-slate-800 mt-0.5">
                           {paymentMethod === 'cod'
                             ? 'Cash on Delivery – Pay when you receive'
-                            : razorpayChannel === 'upi'
-                              ? 'UPI (GPay, PhonePe, Paytm) – via Razorpay'
-                              : razorpayChannel === 'card'
-                                ? 'Credit / Debit / ATM Card – via Razorpay'
-                                : 'Net Banking & Wallets – via Razorpay'}
+                            : 'Pay Online – Secure payment via Razorpay'}
                         </p>
                         <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
                           {paymentMethod === 'cod' ? 'Pay upon delivery' : '100% Encrypted & Verified'}
